@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Opportunity Growth Dashboard</title>
+<meta name="claude:search" content="Interactive dashboard of a learning and career platform's opportunities (internships, careers, competitions, courses, events). Filter by category, year range, delivery mode and test records to see which categories grew between 2023 and 2026. Bar and line charts with summary indicators.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--tx:#1f2328;--mut:#5f6770;--bd:#dcdcd6;--ac:#2a5bd7;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181c;--card:#20242a;--tx:#e8e8e4;--mut:#a0a7b0;--bd:#343a42;--ac:#7aa2ff}}
+:root[data-theme="dark"]{--bg:#16181c;--card:#20242a;--tx:#e8e8e4;--mut:#a0a7b0;--bd:#343a42;--ac:#7aa2ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px;max-width:1100px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px}
+.sub{color:var(--mut);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px}
+.filters{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:10px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+select{width:100%;padding:6px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:16px;padding:4px 10px;cursor:pointer;font-size:13px}
+.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.active{font-size:13px;margin-bottom:10px;padding:8px 10px;border-left:3px solid var(--ac);background:var(--card)}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:10px}
+.kpi b{display:block;font-size:24px}.kpi span{font-size:12px;color:var(--mut)}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+@media(max-width:480px){.grid{grid-template-columns:1fr}}
+.box{position:relative;height:280px}
+.note{font-size:12px;color:var(--mut);margin-top:12px}
+</style></head><body>
+<h1>Which categories grew the most, and where is the platform concentrating its offerings?</h1>
+<p class="sub">Opportunity dataset (cleaned), by approximate creation date. Counts are unique opportunities.</p>
+<div class="card"><div class="chips" id="chips"></div>
+<div class="filters">
+<div><label>From year</label><select id="y0"></select></div>
+<div><label>To year</label><select id="y1"></select></div>
+<div><label>Delivery mode</label><select id="loc"></select></div>
+<div><label>Test / automation records</label><select id="tst"><option value="all">Include all</option><option value="ex">Exclude test records</option><option value="only">Test records only</option></select></div>
+</div></div>
+<div class="active" id="active"></div>
+<div class="kpis" id="kpis"></div>
+<div class="grid">
+<div class="card"><h2 id="t1"></h2><div class="box"><canvas id="c1"></canvas></div></div>
+<div class="card"><h2 id="t2"></h2><div class="box"><canvas id="c2"></canvas></div></div>
+<div class="card"><h2 id="t3"></h2><div class="box"><canvas id="c3"></canvas></div></div>
+<div class="card"><h2 id="t4"></h2><div class="box"><canvas id="c4"></canvas></div></div>
+</div>
+<p class="note">Dates are approximate (source timestamps were rounded, about ±2 months), so only year and month are used. 2026 covers January to May only, so 2026 counts are not a full year. One record without a date is excluded (5,726 of 5,727 shown when nothing is filtered). Category &ldquo;Other&rdquo; combines Program and Xploreu (4 records).</p>
+<script>
+const D={"cats":["Internship","Career","Competition","Course","Event","Engagement","Masterclass","JobSimulation","Other"],"locs":["Virtual","Work From Home","Unspecified","Other"],"rows":[[1,2022,8,0,2,1],[1,2022,12,1,2,1],[1,2022,12,1,0,1],[1,2022,12,1,1,1],[1,2023,3,0,2,4],[1,2023,3,0,0,5],[1,2023,3,0,1,7],[1,2023,3,1,3,1],[1,2023,3,1,2,4],[1,2023,3,1,0,6],[1,2023,3,1,1,8],[1,2023,7,0,0,2],[1,2023,7,0,1,2],[1,2023,7,1,2,41],[1,2023,7,1,0,45],[1,2023,7,1,1,67],[1,2023,11,0,2,1],[1,2023,11,0,0,9],[1,2023,11,0,1,5],[1,2023,11,1,2,41],[1,2023,11,1,0,60],[1,2023,11,1,1,57],[1,2024,3,0,2,1],[1,2024,3,0,0,3],[1,2024,3,0,1,3],[1,2024,3,1,2,76],[1,2024,3,1,0,95],[1,2024,3,1,1,125],[1,2024,7,0,0,2],[1,2024,7,0,1,4],[1,2024,7,1,2,26],[1,2024,7,1,0,40],[1,2024,7,1,1,37],[1,2024,10,0,0,1],[1,2024,10,0,1,2],[1,2024,10,1,2,24],[1,2024,10,1,0,34],[1,2024,10,1,1,54],[1,2025,2,0,2,1],[1,2025,2,0,1,1],[1,2025,2,1,2,12],[1,2025,2,1,0,14],[1,2025,2,1,1,19],[1,2025,6,0,1,2],[1,2025,6,1,2,10],[1,2025,6,1,0,12],[1,2025,6,1,1,10],[1,2025,10,0,2,3],[1,2025,10,0,0,4],[1,2025,10,0,1,2],[1,2025,10,1,2,1],[1,2025,10,1,0,3],[1,2025,10,1,1,6],[1,2026,2,0,2,1],[1,2026,2,0,0,1],[1,2026,2,0,1,1],[1,2026,2,1,2,18],[1,2026,2,1,0,30],[1,2026,2,1,1,19],[1,2026,5,1,2,7],[1,2026,5,1,0,7],[1,2026,5,1,1,8],[2,2022,8,0,2,2],[2,2022,12,0,1,1],[2,2022,12,1,0,1],[2,2023,3,0,2,9],[2,2023,3,0,0,8],[2,2023,3,0,1,10],[2,2023,3,1,2,1],[2,2023,3,1,0,5],[2,2023,3,1,1,7],[2,2023,7,0,2,3],[2,2023,7,0,0,1],[2,2023,7,1,2,43],[2,2023,7,1,0,55],[2,2023,7,1,1,53],[2,2023,11,0,2,8],[2,2023,11,0,0,5],[2,2023,11,0,1,10],[2,2023,11,1,2,29],[2,2023,11,1,0,52],[2,2023,11,1,1,47],[2,2024,3,0,2,6],[2,2024,3,0,0,6],[2,2024,3,0,1,7],[2,2024,3,1,2,33],[2,2024,3,1,0,24],[2,2024,3,1,1,40],[2,2024,7,0,2,3],[2,2024,7,0,0,3],[2,2024,7,0,1,1],[2,2024,7,1,2,7],[2,2024,7,1,0,13],[2,2024,7,1,1,24],[2,2024,10,0,1,3],[2,2024,10,1,2,21],[2,2024,10,1,0,37],[2,2024,10,1,1,29],[2,2025,2,0,0,2],[2,2025,2,1,2,6],[2,2025,2,1,0,18],[2,2025,2,1,1,21],[2,2025,6,0,1,2],[2,2025,6,1,2,5],[2,2025,6,1,0,4],[2,2025,6,1,1,7],[2,2025,10,0,2,2],[2,2025,10,0,0,8],[2,2025,10,0,1,7],[2,2025,10,1,0,3],[2,2025,10,1,1,1],[2,2026,2,0,2,1],[2,2026,2,0,0,7],[2,2026,2,0,1,5],[2,2026,2,1,2,12],[2,2026,2,1,0,4],[2,2026,2,1,1,10],[2,2026,5,1,0,1],[2,2026,5,1,1,1],[3,2022,8,0,0,2],[3,2022,8,0,1,1],[3,2022,12,1,0,1],[3,2023,3,0,2,3],[3,2023,3,0,0,9],[3,2023,3,0,1,10],[3,2023,3,1,2,3],[3,2023,3,1,0,5],[3,2023,3,1,1,6],[3,2023,7,0,2,2],[3,2023,7,0,0,3],[3,2023,7,0,1,4],[3,2023,7,1,2,23],[3,2023,7,1,0,41],[3,2023,7,1,1,51],[3,2023,11,0,2,3],[3,2023,11,0,0,4],[3,2023,11,0,1,5],[3,2023,11,1,2,17],[3,2023,11,1,0,27],[3,2023,11,1,1,30],[3,2024,3,0,2,2],[3,2024,3,0,0,2],[3,2024,3,0,1,3],[3,2024,3,1,2,23],[3,2024,3,1,0,39],[3,2024,3,1,1,38],[3,2024,7,0,2,1],[3,2024,7,0,0,2],[3,2024,7,0,1,1],[3,2024,7,1,2,10],[3,2024,7,1,0,20],[3,2024,7,1,1,22],[3,2024,10,0,0,1],[3,2024,10,1,2,17],[3,2024,10,1,0,30],[3,2024,10,1,1,26],[3,2025,2,0,2,2],[3,2025,2,0,0,1],[3,2025,2,1,2,6],[3,2025,2,1,0,11],[3,2025,2,1,1,9],[3,2025,6,0,2,1],[3,2025,6,1,2,8],[3,2025,6,1,0,5],[3,2025,6,1,1,6],[3,2025,10,0,2,4],[3,2025,10,0,0,5],[3,2025,10,0,1,4],[3,2025,10,1,2,1],[3,2025,10,1,0,2],[3,2025,10,1,1,4],[3,2026,2,0,2,12],[3,2026,2,0,0,10],[3,2026,2,0,1,21],[3,2026,2,1,2,9],[3,2026,2,1,0,9],[3,2026,2,1,1,9],[3,2026,5,1,0,3],[3,2026,5,1,1,3],[5,2023,3,0,2,4],[5,2023,3,0,0,5],[5,2023,3,0,1,8],[5,2023,3,1,2,2],[5,2023,3,1,0,2],[5,2023,3,1,1,3],[5,2023,7,0,2,3],[5,2023,7,0,0,3],[5,2023,7,0,1,2],[5,2023,7,1,2,20],[5,2023,7,1,0,41],[5,2023,7,1,1,32],[5,2023,11,0,2,3],[5,2023,11,0,0,4],[5,2023,11,0,1,3],[5,2023,11,1,2,12],[5,2023,11,1,0,18],[5,2023,11,1,1,29],[5,2024,3,0,2,2],[5,2024,3,0,0,3],[5,2024,3,0,1,4],[5,2024,3,1,2,18],[5,2024,3,1,0,18],[5,2024,3,1,1,27],[5,2024,7,0,1,2],[5,2024,7,1,2,8],[5,2024,7,1,0,10],[5,2024,7,1,1,13],[5,2024,10,1,2,16],[5,2024,10,1,0,19],[5,2024,10,1,1,31],[5,2025,2,0,3,1],[5,2025,2,0,1,4],[5,2025,2,1,2,10],[5,2025,2,1,0,12],[5,2025,2,1,1,10],[5,2025,6,0,2,1],[5,2025,6,0,1,2],[5,2025,6,1,2,1],[5,2025,6,1,0,2],[5,2025,6,1,1,3],[5,2025,10,0,2,3],[5,2025,10,0,0,5],[5,2025,10,0,1,4],[5,2025,10,1,2,1],[5,2025,10,1,0,2],[5,2025,10,1,1,3],[5,2026,2,0,0,2],[5,2026,2,0,1,4],[5,2026,2,1,2,4],[5,2026,2,1,0,6],[5,2026,2,1,1,12],[5,2026,5,1,2,1],[5,2026,5,1,0,1],[4,2022,8,0,2,2],[4,2022,8,0,1,2],[4,2022,8,1,0,1],[4,2022,12,1,1,1],[4,2023,3,0,3,2],[4,2023,3,0,2,5],[4,2023,3,0,0,9],[4,2023,3,0,1,13],[4,2023,3,1,2,3],[4,2023,3,1,0,3],[4,2023,3,1,1,7],[4,2023,7,0,3,1],[4,2023,7,0,2,3],[4,2023,7,0,0,6],[4,2023,7,0,1,5],[4,2023,7,1,2,23],[4,2023,7,1,0,40],[4,2023,7,1,1,40],[4,2023,11,0,2,2],[4,2023,11,0,0,7],[4,2023,11,0,1,11],[4,2023,11,1,2,21],[4,2023,11,1,0,18],[4,2023,11,1,1,39],[4,2024,3,0,2,6],[4,2024,3,0,0,7],[4,2024,3,0,1,3],[4,2024,3,1,2,32],[4,2024,3,1,0,30],[4,2024,3,1,1,35],[4,2024,7,0,2,2],[4,2024,7,0,0,2],[4,2024,7,0,1,2],[4,2024,7,1,2,18],[4,2024,7,1,0,20],[4,2024,7,1,1,22],[4,2024,10,0,2,1],[4,2024,10,0,1,1],[4,2024,10,1,2,16],[4,2024,10,1,0,21],[4,2024,10,1,1,29],[4,2025,2,0,2,2],[4,2025,2,0,0,2],[4,2025,2,0,1,4],[4,2025,2,1,2,11],[4,2025,2,1,0,3],[4,2025,2,1,1,10],[4,2025,6,0,0,1],[4,2025,6,1,2,7],[4,2025,6,1,0,4],[4,2025,6,1,1,9],[4,2025,10,0,2,3],[4,2025,10,0,0,5],[4,2025,10,0,1,6],[4,2025,10,1,2,2],[4,2025,10,1,0,2],[4,2025,10,1,1,4],[4,2026,2,0,2,2],[4,2026,2,0,0,1],[4,2026,2,0,1,2],[4,2026,2,1,2,8],[4,2026,2,1,0,9],[4,2026,2,1,1,10],[4,2026,5,0,1,1],[4,2026,5,1,2,1],[4,2026,5,1,1,2],[0,2022,8,0,2,1],[0,2022,8,0,0,2],[0,2022,8,0,1,1],[0,2022,12,0,0,1],[0,2022,12,1,2,1],[0,2022,12,1,1,1],[0,2023,3,0,3,1],[0,2023,3,0,2,18],[0,2023,3,0,0,19],[0,2023,3,0,1,14],[0,2023,3,1,2,7],[0,2023,3,1,0,12],[0,2023,3,1,1,12],[0,2023,7,0,2,12],[0,2023,7,0,0,16],[0,2023,7,0,1,20],[0,2023,7,1,2,62],[0,2023,7,1,0,74],[0,2023,7,1,1,121],[0,2023,11,0,2,10],[0,2023,11,0,0,16],[0,2023,11,0,1,19],[0,2023,11,1,2,21],[0,2023,11,1,0,51],[0,2023,11,1,1,45],[0,2024,3,0,3,1],[0,2024,3,0,2,21],[0,2024,3,0,0,23],[0,2024,3,0,1,25],[0,2024,3,1,2,26],[0,2024,3,1,0,31],[0,2024,3,1,1,40],[0,2024,7,0,2,21],[0,2024,7,0,0,20],[0,2024,7,0,1,32],[0,2024,7,1,3,1],[0,2024,7,1,2,25],[0,2024,7,1,0,25],[0,2024,7,1,1,39],[0,2024,10,0,2,2],[0,2024,10,0,0,5],[0,2024,10,0,1,5],[0,2024,10,1,2,19],[0,2024,10,1,0,17],[0,2024,10,1,1,36],[0,2025,2,0,2,8],[0,2025,2,0,0,7],[0,2025,2,0,1,8],[0,2025,2,1,2,12],[0,2025,2,1,0,15],[0,2025,2,1,1,30],[0,2025,6,0,2,12],[0,2025,6,0,0,9],[0,2025,6,0,1,15],[0,2025,6,1,3,1],[0,2025,6,1,2,19],[0,2025,6,1,0,25],[0,2025,6,1,1,27],[0,2025,10,0,3,1],[0,2025,10,0,2,32],[0,2025,10,0,0,37],[0,2025,10,0,1,56],[0,2025,10,1,2,22],[0,2025,10,1,0,33],[0,2025,10,1,1,41],[0,2026,2,0,2,21],[0,2026,2,0,0,29],[0,2026,2,0,1,29],[0,2026,2,1,3,1],[0,2026,2,1,2,26],[0,2026,2,1,0,43],[0,2026,2,1,1,37],[0,2026,5,0,2,3],[0,2026,5,0,0,1],[0,2026,5,0,1,3],[0,2026,5,1,2,1],[0,2026,5,1,0,6],[0,2026,5,1,1,8],[7,2023,11,0,2,2],[7,2023,11,0,0,1],[7,2023,11,0,1,2],[7,2023,11,1,2,1],[7,2023,11,1,0,1],[7,2023,11,1,1,2],[7,2024,3,0,2,1],[7,2024,3,0,0,4],[7,2024,3,0,1,5],[7,2024,3,1,2,18],[7,2024,3,1,0,11],[7,2024,3,1,1,13],[7,2024,7,0,2,1],[7,2024,7,0,0,1],[7,2024,7,0,1,2],[7,2024,7,1,2,4],[7,2024,7,1,0,13],[7,2024,7,1,1,5],[7,2024,10,0,0,1],[7,2024,10,1,2,13],[7,2024,10,1,0,15],[7,2024,10,1,1,27],[7,2025,2,0,1,1],[7,2025,2,1,2,5],[7,2025,2,1,0,1],[7,2025,2,1,1,10],[7,2025,6,0,0,1],[7,2025,6,1,2,1],[7,2025,6,1,0,1],[7,2025,6,1,1,2],[7,2025,10,0,2,2],[7,2025,10,0,0,3],[7,2025,10,0,1,5],[7,2025,10,1,0,2],[7,2026,2,0,2,1],[7,2026,2,0,1,1],[7,2026,2,1,2,6],[7,2026,2,1,0,5],[7,2026,2,1,1,8],[6,2023,3,0,2,1],[6,2023,3,0,0,1],[6,2023,3,0,1,6],[6,2023,3,1,0,1],[6,2023,3,1,1,1],[6,2023,7,0,0,1],[6,2023,7,0,1,3],[6,2023,7,1,2,22],[6,2023,7,1,0,25],[6,2023,7,1,1,41],[6,2023,11,0,2,1],[6,2023,11,0,1,5],[6,2023,11,1,2,14],[6,2023,11,1,0,15],[6,2023,11,1,1,14],[6,2024,3,0,2,2],[6,2024,3,0,0,1],[6,2024,3,0,1,1],[6,2024,3,1,2,7],[6,2024,3,1,0,13],[6,2024,3,1,1,23],[6,2024,7,0,2,1],[6,2024,7,0,0,1],[6,2024,7,0,1,3],[6,2024,7,1,2,7],[6,2024,7,1,0,15],[6,2024,7,1,1,11],[6,2024,10,0,0,2],[6,2024,10,1,2,17],[6,2024,10,1,0,19],[6,2024,10,1,1,18],[6,2025,2,0,1,1],[6,2025,2,1,2,6],[6,2025,2,1,0,12],[6,2025,2,1,1,12],[6,2025,6,0,2,1],[6,2025,6,1,2,4],[6,2025,6,1,0,5],[6,2025,6,1,1,2],[6,2025,10,0,2,3],[6,2025,10,0,0,1],[6,2025,10,0,1,5],[6,2025,10,1,2,3],[6,2025,10,1,0,1],[6,2026,2,0,2,1],[6,2026,2,0,0,2],[6,2026,2,0,1,4],[6,2026,2,1,2,6],[6,2026,2,1,0,16],[6,2026,2,1,1,22],[6,2026,5,1,2,1],[8,2023,3,0,0,3],[8,2023,3,0,1,1]]};const C=D.cats,L=D.locs,R=D.rows;
+const pal=["#2a5bd7","#e07b00","#1a9b6c","#c43e6b","#7a5bd0","#8a8d00","#0e8fb5","#b0551f","#888"];
+const st={cats:new Set(C.map((_,i)=>i)),y0:2023,y1:2026,loc:-1,tst:"all"};
+const yrs=[2022,2023,2024,2025,2026];
+const $=id=>document.getElementById(id);
+function opts(el,arr,sel){el.innerHTML=arr.map(a=>`<option value="${a[0]}"${a[0]==sel?" selected":""}>${a[1]}</option>`).join("")}
+opts($("y0"),yrs.map(y=>[y,y]),2023);opts($("y1"),yrs.map(y=>[y,y]),2026);
+opts($("loc"),[[-1,"All delivery modes"]].concat(L.map((l,i)=>[i,l])),-1);
+$("chips").innerHTML=C.map((c,i)=>`<button class="chip on" data-i="${i}">${c}</button>`).join("");
+$("chips").onclick=e=>{let i=e.target.dataset.i;if(i===undefined)return;i=+i;st.cats.has(i)?st.cats.delete(i):st.cats.add(i);e.target.classList.toggle("on");draw()};
+["y0","y1","loc","tst"].forEach(k=>$(k).onchange=e=>{st[k]=k=="tst"?e.target.value:+e.target.value;draw()});
+const ch={};
+function mk(id,cfg){ch[id]=new Chart($(id),cfg)}
+Chart.defaults.maintainAspectRatio=false;Chart.defaults.color=getComputedStyle(document.documentElement).getPropertyValue("--mut").trim()||"#666";
+function sel(){return R.filter(r=>st.cats.has(r[0])&&r[1]>=st.y0&&r[1]<=st.y1&&(st.loc<0||r[4]==st.loc)&&(st.tst=="all"||(st.tst=="ex"?r[3]==0:r[3]==1)))}
+function draw(){
+ if(st.y0>st.y1){const t=st.y0;st.y0=st.y1;st.y1=t;$("y0").value=st.y0;$("y1").value=st.y1}
+ const rows=sel(),tot=rows.reduce((a,r)=>a+r[5],0);
+ const by=(f)=>{const m={};rows.forEach(r=>{const k=f(r);m[k]=(m[k]||0)+r[5]});return m};
+ const cy={};rows.forEach(r=>{const k=r[0]+"-"+r[1];cy[k]=(cy[k]||0)+r[5]});
+ const act=[...st.cats].sort((a,b)=>a-b);
+ const g=(i,y)=>cy[i+"-"+y]||0;
+ const yt=y=>act.reduce((a,i)=>a+g(i,y),0);
+ const chg=act.map(i=>({i,d:g(i,st.y1)-g(i,st.y0),s0:yt(st.y0)?100*g(i,st.y0)/yt(st.y0):0,s1:yt(st.y1)?100*g(i,st.y1)/yt(st.y1):0}));
+ const top=chg.slice().sort((a,b)=>b.d-a.d)[0],cm=by(r=>r[0]),big=Object.entries(cm).sort((a,b)=>b[1]-a[1])[0];
+ const tn=st.tst=="all"?"all records":st.tst=="ex"?"test records excluded":"test records only";
+ $("active").textContent=`Active filters: categories ${st.cats.size==C.length?"all":act.map(i=>C[i]).join(", ")||"none"} | ${st.y0}–${st.y1} | ${st.loc<0?"all delivery modes":L[st.loc]} | ${tn}`;
+ $("kpis").innerHTML=[
+  [tot.toLocaleString(),"Total unique opportunities (count)"],
+  [big?big[1].toLocaleString()+" ("+(100*big[1]/tot).toFixed(1)+"%)":"–","Largest category: "+(big?C[big[0]]:"none")+" (count, % of total)"],
+  [top?(top.d>0?"+":"")+top.d.toLocaleString():"–","Biggest change "+st.y0+" to "+st.y1+": "+(top?C[top.i]:"none")+" (count)"]
+ ].map(k=>`<div class="card kpi"><b>${k[0]}</b><span>${k[1]}</span></div>`).join("");
+ // chart 1 monthly
+ const mm=by(r=>r[1]*100+r[2]),keys=Object.keys(mm).map(Number).sort((a,b)=>a-b);
+ $("t1").textContent="Opportunities created per month (count)";
+ // chart 2 stacked by year
+ const ys=yrs.filter(y=>y>=st.y0&&y<=st.y1);
+ $("t2").textContent="Opportunities created per year, by category (count)";
+ // chart 3 change
+ const cs=chg.slice().sort((a,b)=>b.d-a.d);
+ $("t3").textContent=`Change in count by category, ${st.y0} to ${st.y1}`;
+ $("t4").textContent=`Share of each year's opportunities (%), ${st.y0} vs ${st.y1}`;
+ const cfg={
+  c1:{type:"line",data:{labels:keys.map(k=>Math.floor(k/100)+"-"+String(k%100).padStart(2,"0")),datasets:[{label:"Opportunities",data:keys.map(k=>mm[k]),borderColor:pal[0],tension:.2,pointRadius:1}]},options:{plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8}},y:{title:{display:true,text:"Opportunities (count)"}}}}},
+  c2:{type:"bar",data:{labels:ys,datasets:act.map(i=>({label:C[i],data:ys.map(y=>g(i,y)),backgroundColor:pal[i]}))},options:{scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:"Opportunities (count)"}}},plugins:{legend:{labels:{boxWidth:10}}}}},
+  c3:{type:"bar",data:{labels:cs.map(c=>C[c.i]),datasets:[{label:"Change in count",data:cs.map(c=>c.d),backgroundColor:cs.map(c=>c.d>=0?"#1a9b6c":"#c43e6b")}]},options:{indexAxis:"y",plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"Change in opportunities (count)"}}}}},
+  c4:{type:"bar",data:{labels:cs.map(c=>C[c.i]),datasets:[{label:String(st.y0),data:cs.map(c=>+c.s0.toFixed(1)),backgroundColor:"#8a93a0"},{label:String(st.y1),data:cs.map(c=>+c.s1.toFixed(1)),backgroundColor:pal[0]}]},options:{scales:{y:{title:{display:true,text:"Share of year (%)"}},x:{ticks:{maxRotation:60}}}}}
+ };
+ for(const id in cfg){if(ch[id]){ch[id].data=cfg[id].data;ch[id].options=Object.assign({maintainAspectRatio:false},cfg[id].options);ch[id].update()}else mk(id,cfg[id])}
+}
+draw();
+</script></body></html>
