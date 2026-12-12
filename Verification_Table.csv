@@ -1,0 +1,19 @@
+Scenario,Metric,Expected (pandas),Displayed (dashboard),Result
+Unfiltered,total,5727.0,5727.0,PASS
+Unfiltered,median,120.0,120.0,PASS
+Unfiltered,virtual,33.5,33.5,PASS
+Category = Internship,total,1590.0,1590.0,PASS
+Category = Internship,median,120.0,120.0,PASS
+Category = Internship,virtual,32.5,32.5,PASS
+Category = Event + Virtual,total,191.0,191.0,PASS
+Category = Event + Virtual,median,120.0,120.0,PASS
+Category = Event + Virtual,virtual,100.0,100.0,PASS
+Exclude test records,total,1160.0,1160.0,PASS
+Exclude test records,median,50.0,50.0,PASS
+Exclude test records,virtual,32.4,32.4,PASS
+Year = 2024,total,2128.0,2128.0,PASS
+Year = 2024,median,120.0,120.0,PASS
+Year = 2024,virtual,32.8,32.8,PASS
+Exclude outliers,total,5698.0,5698.0,PASS
+Exclude outliers,median,120.0,120.0,PASS
+Exclude outliers,virtual,33.5,33.5,PASS

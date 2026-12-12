@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opportunity Delivery Dashboard</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1f2937; --muted: #6b7280; --line: #e5e7eb;
+    --virtual: #2563eb; --wfh: #f59e0b; --unspec: #9ca3af; --bar: #2563eb; --accent: #0f766e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.4; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .question { color: var(--muted); margin: 0 0 16px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; background: var(--card); border: 1px solid var(--line);
+             border-radius: 10px; padding: 12px 14px; align-items: end; }
+  .filters label { display: flex; flex-direction: column; font-size: 0.78rem; color: var(--muted); gap: 4px; }
+  .filters select { font-size: 0.95rem; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; min-width: 150px; }
+  .filters .check { flex-direction: row; align-items: center; gap: 6px; font-size: 0.9rem; color: var(--text); padding-bottom: 7px; }
+  button { font-size: 0.9rem; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .active { margin: 10px 0 16px; font-size: 0.85rem; color: var(--muted); }
+  .chip { display: inline-block; background: #e8eef9; color: #1e3a8a; border-radius: 999px; padding: 2px 10px; margin: 2px 4px 2px 0; }
+  .chip.default { background: #eef0f3; color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .kpi .label { font-size: 0.78rem; color: var(--muted); }
+  .kpi .value { font-size: 1.7rem; font-weight: 650; margin: 2px 0; }
+  .kpi .unit { font-size: 0.75rem; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card h2 { font-size: 1rem; margin: 0; }
+  .card .sub { font-size: 0.78rem; color: var(--muted); margin: 2px 0 8px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: inherit; fill: var(--text); }
+  .legend { display: flex; gap: 12px; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+  .notes { margin-top: 16px; font-size: 0.8rem; color: var(--muted); }
+  .notes li { margin-bottom: 4px; }
+  @media (max-width: 800px) { .kpis { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Opportunity Delivery Dashboard</h1>
+  <p class="question">Which opportunity categories rely most heavily on virtual delivery?</p>
+
+  <div class="filters">
+    <label>Category <select id="f-cat"></select></label>
+    <label>Delivery mode <select id="f-mode"></select></label>
+    <label>Year created <select id="f-year"></select></label>
+    <label>Test records
+      <select id="f-test">
+        <option value="all">Include all records</option>
+        <option value="exclude">Exclude test records</option>
+        <option value="only">Test records only</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="f-out"> Exclude flagged scholarship outliers</label>
+    <button id="reset">Reset filters</button>
+  </div>
+  <div class="active" id="active"></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Total unique opportunities</div><div class="value" id="kpi-total">-</div><div class="unit">count of unique Opportunity IDs</div></div>
+    <div class="kpi"><div class="label">Median scholarship amount</div><div class="value" id="kpi-median">-</div><div class="unit" id="kpi-median-unit">amount as recorded</div></div>
+    <div class="kpi"><div class="label">Virtual delivery share</div><div class="value" id="kpi-virtual">-</div><div class="unit">% of opportunities in view</div></div>
+    <div class="kpi"><div class="label">Largest category</div><div class="value" id="kpi-top" style="font-size:1.25rem; padding:6px 0">-</div><div class="unit" id="kpi-top-unit">opportunities</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Share of each category delivered virtually</h2>
+      <div class="sub">Percent of opportunities by delivery mode, sorted by virtual share (categories with fewer than 10 records are listed last)</div>
+      <div class="legend"><span><i style="background:var(--virtual)"></i>Virtual</span><span><i style="background:var(--wfh)"></i>Work From Home</span><span><i style="background:var(--unspec)"></i>Unspecified / invalid</span></div>
+      <div id="chart-mode"></div>
+    </div>
+    <div class="card">
+      <h2>Opportunities per category</h2>
+      <div class="sub">Count of unique opportunities (click a bar to filter by that category)</div>
+      <div id="chart-cat"></div>
+    </div>
+    <div class="card">
+      <h2>Opportunities created over time</h2>
+      <div class="sub">Count by approximate creation date (the dataset only has about 13 distinct dates)</div>
+      <div id="chart-time"></div>
+    </div>
+    <div class="card">
+      <h2>Median scholarship amount per category</h2>
+      <div class="sub">Amount as recorded; hover for count, mean and maximum</div>
+      <div id="chart-amt"></div>
+    </div>
+  </div>
+
+  <ul class="notes">
+    <li>Source: Deliverable 1 cleaned dataset (Opportunity_Data_Cleaned.csv), one row per Opportunity ID.</li>
+    <li>"Unspecified / invalid" groups the "Unspecified" label and a few junk text values in the location column.</li>
+    <li>Scholarship amounts are not converted between currencies; outliers are flagged in the data and kept unless you tick the filter.</li>
+    <li>Listings describe what was offered. They do not show student demand, because there are no signup or application records.</li>
+  </ul>
+</div>
+
+<script src="data.js"></script>
+<script>
+// ---------- state ----------
+const state = { cat: 'All', mode: 'All', year: 'All', test: 'all', noOut: false };
+const MODES = ['Virtual', 'Work From Home', 'Unspecified / invalid'];
+const MODE_COLORS = { 'Virtual': 'var(--virtual)', 'Work From Home': 'var(--wfh)', 'Unspecified / invalid': 'var(--unspec)' };
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-US');
+function median(nums) {
+  if (!nums.length) return null;
+  const s = nums.slice().sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function filtered() {
+  return DATA.filter(r =>
+    (state.cat === 'All' || r.cat === state.cat) &&
+    (state.mode === 'All' || r.mode === state.mode) &&
+    (state.year === 'All' || r.year === state.year) &&
+    (state.test === 'all' || (state.test === 'only' ? r.test : !r.test)) &&
+    !(state.noOut && r.out));
+}
+function countBy(rows, key) {
+  const out = {};
+  rows.forEach(r => { out[r[key]] = (out[r[key]] || 0) + 1; });
+  return out;
+}
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+// ---------- filter controls ----------
+function fillSelect(id, values) {
+  $(id).innerHTML = values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+}
+const allCats = [...new Set(DATA.map(r => r.cat))].sort();
+const allYears = [...new Set(DATA.map(r => r.year))].sort();
+fillSelect('f-cat', ['All', ...allCats]);
+fillSelect('f-mode', ['All', ...MODES]);
+fillSelect('f-year', ['All', ...allYears]);
+$('f-cat').onchange = e => { state.cat = e.target.value; render(); };
+$('f-mode').onchange = e => { state.mode = e.target.value; render(); };
+$('f-year').onchange = e => { state.year = e.target.value; render(); };
+$('f-test').onchange = e => { state.test = e.target.value; render(); };
+$('f-out').onchange = e => { state.noOut = e.target.checked; render(); };
+$('reset').onclick = () => {
+  Object.assign(state, { cat: 'All', mode: 'All', year: 'All', test: 'all', noOut: false });
+  $('f-cat').value = 'All'; $('f-mode').value = 'All'; $('f-year').value = 'All';
+  $('f-test').value = 'all'; $('f-out').checked = false; render();
+};
+
+// ---------- charts (plain SVG) ----------
+function barChart(el, items, opts) {
+  // items: [{label, value, tip, onclick}]
+  if (!items.length) { el.innerHTML = '<div class="empty">No records match the filters.</div>'; return; }
+  const W = 520, rowH = 28, left = 105, right = 95, h = items.length * rowH + 6;
+  const max = Math.max(...items.map(i => i.value), 1);
+  let svg = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(opts.aria)}">`;
+  items.forEach((it, i) => {
+    const y = i * rowH + 3, w = (W - left - right) * it.value / max;
+    svg += `<g ${it.onclick ? 'style="cursor:pointer" data-cat="' + esc(it.label) + '"' : ''}><title>${esc(it.tip)}</title>
+      <text x="${left - 8}" y="${y + 17}" font-size="12" text-anchor="end">${esc(it.label)}</text>
+      <rect x="${left}" y="${y + 3}" width="${Math.max(w, 1)}" height="${rowH - 9}" rx="3" fill="${opts.color || 'var(--bar)'}"/>
+      <text x="${left + w + 6}" y="${y + 17}" font-size="12">${esc(it.text)}</text></g>`;
+  });
+  el.innerHTML = svg + '</svg>';
+}
+
+function stackedChart(el, rows) {
+  const cats = [...new Set(rows.map(r => r.cat))];
+  if (!cats.length) { el.innerHTML = '<div class="empty">No records match the filters.</div>'; return; }
+  const data = cats.map(c => {
+    const sub = rows.filter(r => r.cat === c);
+    const counts = countBy(sub, 'mode');
+    return { cat: c, n: sub.length, counts, virt: (counts['Virtual'] || 0) / sub.length };
+  }).sort((a, b) => (b.n >= 10) - (a.n >= 10) || b.virt - a.virt);  // tiny categories (n < 10) go last
+  const W = 520, rowH = 28, left = 150, right = 10, h = data.length * rowH + 6, bw = W - left - right;
+  let svg = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Delivery mode share by category">`;
+  data.forEach((d, i) => {
+    const y = i * rowH + 3;
+    svg += `<text x="${left - 8}" y="${y + 17}" font-size="12" text-anchor="end">${esc(d.cat)} (n=${fmt(d.n)})</text>`;
+    let x = left;
+    MODES.forEach(m => {
+      const c = d.counts[m] || 0; if (!c) return;
+      const w = bw * c / d.n, pct = (100 * c / d.n).toFixed(1);
+      svg += `<g><title>${esc(d.cat)} - ${m}: ${fmt(c)} of ${fmt(d.n)} (${pct}%)</title>
+        <rect x="${x}" y="${y + 3}" width="${w}" height="${rowH - 9}" fill="${MODE_COLORS[m]}"/>`;
+      if (w > 34) svg += `<text x="${x + w / 2}" y="${y + 17}" font-size="11" text-anchor="middle" fill="#fff" style="fill:#fff">${Math.round(pct)}%</text>`;
+      svg += '</g>'; x += w;
+    });
+  });
+  el.innerHTML = svg + '</svg>';
+}
+
+function timeChart(el, rows) {
+  const counts = countBy(rows, 'date');
+  const keys = Object.keys(counts).filter(k => k !== 'Unknown').sort();
+  if (!keys.length) { el.innerHTML = '<div class="empty">No records match the filters.</div>'; return; }
+  const W = 520, H = 210, left = 40, bottom = 38, top = 12, right = 8;
+  const max = Math.max(...keys.map(k => counts[k]));
+  const slot = (W - left - right) / keys.length, bw = slot * 0.7;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Opportunities created over time">`;
+  [0, 0.5, 1].forEach(t => {
+    const y = top + (H - top - bottom) * (1 - t);
+    svg += `<line x1="${left}" x2="${W - right}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${left - 5}" y="${y + 4}" font-size="10" text-anchor="end">${fmt(Math.round(max * t))}</text>`;
+  });
+  keys.forEach((k, i) => {
+    const h = (H - top - bottom) * counts[k] / max, x = left + i * slot + (slot - bw) / 2, y = H - bottom - h;
+    svg += `<g><title>${k}: ${fmt(counts[k])} opportunities created</title><rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="2" fill="var(--accent)"/></g>
+      <text x="${x + bw / 2}" y="${H - bottom + 14}" font-size="9.5" text-anchor="middle">${k.slice(2)}</text>`;
+  });
+  el.innerHTML = svg + '</svg>';
+}
+
+// ---------- render ----------
+function render() {
+  const rows = filtered();
+
+  // active filters line
+  const chips = [
+    ['Category', state.cat, state.cat === 'All'],
+    ['Delivery mode', state.mode, state.mode === 'All'],
+    ['Year created', state.year, state.year === 'All'],
+    ['Test records', { all: 'included', exclude: 'excluded', only: 'only' }[state.test], state.test === 'all'],
+    ['Scholarship outliers', state.noOut ? 'excluded' : 'included', !state.noOut]
+  ];
+  $('active').innerHTML = '<b>Active filters:</b> ' +
+    chips.map(c => `<span class="chip ${c[2] ? 'default' : ''}">${c[0]}: ${esc(c[1])}</span>`).join('');
+
+  // KPIs
+  const total = new Set(rows.map(r => r.id)).size;
+  $('kpi-total').textContent = fmt(total);
+  const amts = rows.filter(r => r.amt !== null).map(r => r.amt);
+  const med = median(amts);
+  $('kpi-median').textContent = med === null ? 'n/a' : fmt(med);
+  $('kpi-median-unit').textContent = 'amount as recorded, from ' + fmt(amts.length) + ' valid amounts';
+  const virt = rows.filter(r => r.mode === 'Virtual').length;
+  $('kpi-virtual').textContent = rows.length ? (100 * virt / rows.length).toFixed(1) + '%' : 'n/a';
+  const catCounts = countBy(rows, 'cat');
+  const top = Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0];
+  $('kpi-top').textContent = top ? top[0] : 'n/a';
+  $('kpi-top-unit').textContent = top ? fmt(top[1]) + ' opportunities (' + (100 * top[1] / rows.length).toFixed(1) + '%)' : 'opportunities';
+
+  // charts
+  stackedChart($('chart-mode'), rows);
+
+  const catItems = Object.entries(catCounts).sort((a, b) => b[1] - a[1]).map(([c, n]) => ({
+    label: c, value: n, text: fmt(n) + ' (' + (100 * n / rows.length).toFixed(1) + '%)',
+    tip: c + ': ' + fmt(n) + ' opportunities', onclick: true
+  }));
+  barChart($('chart-cat'), catItems, { aria: 'Opportunities per category' });
+  $('chart-cat').querySelectorAll('g[data-cat]').forEach(g => {
+    g.onclick = () => {
+      const c = g.getAttribute('data-cat');
+      state.cat = state.cat === c ? 'All' : c; $('f-cat').value = state.cat; render();
+    };
+  });
+
+  timeChart($('chart-time'), rows);
+
+  const amtItems = Object.keys(catCounts).map(c => {
+    const v = rows.filter(r => r.cat === c && r.amt !== null).map(r => r.amt);
+    const mean = v.reduce((a, b) => a + b, 0) / (v.length || 1);
+    return { label: c, value: median(v) || 0, n: v.length, mean, max: v.length ? Math.max(...v) : 0 };
+  }).sort((a, b) => b.value - a.value).map(i => ({
+    label: i.label, value: i.value, text: fmt(i.value),
+    tip: i.label + ' - valid amounts: ' + fmt(i.n) + ', median: ' + fmt(i.value) + ', mean: ' + fmt(Math.round(i.mean)) + ', max: ' + fmt(i.max)
+  }));
+  barChart($('chart-amt'), amtItems, { aria: 'Median scholarship amount per category', color: 'var(--wfh)' });
+}
+render();
+</script>
+</body>
+</html>
